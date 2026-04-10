@@ -1,21 +1,39 @@
 <template>
-  <el-container class="layout">
-    <el-header class="header">
-      <span class="title">员工端 · 请假审批</span>
-      <div class="right">
+  <div class="emp-shell">
+    <el-header class="emp-header">
+      <div class="emp-header__brand">
+        <div class="emp-header__logo">假</div>
+        <div class="emp-header__text">
+          <p class="emp-header__title">员工工作台</p>
+          <p class="emp-header__sub">LeaveFlow · 请假与假期</p>
+        </div>
+      </div>
+      <div class="emp-header__right">
         <el-badge :value="unread" :hidden="unread === 0" :max="99" class="bell-wrap">
-          <el-button class="bell-btn" circle :icon="Bell" @click="openNotifyDrawer" />
+          <el-button class="emp-bell-btn" circle :icon="Bell" @click="openNotifyDrawer" />
         </el-badge>
-        <span>{{ userName }}</span>
-        <el-button link type="primary" @click="logout">退出</el-button>
+        <div class="emp-header__user-row">
+          <el-avatar :size="38" :src="avatarUrl || undefined" class="emp-header__avatar">
+            {{ userInitial }}
+          </el-avatar>
+          <span class="emp-header__user">{{ userName }}</span>
+        </div>
+        <el-button type="primary" plain round @click="logout">退出</el-button>
       </div>
     </el-header>
-    <el-main>
-      <router-view />
+    <el-main class="emp-main">
+      <div class="emp-main__inner">
+        <router-view />
+      </div>
     </el-main>
 
-    <!-- 站内通知：审批结果等（邮件为后端占位日志） -->
-    <el-drawer v-model="drawerVisible" title="消息与通知" size="400px" destroy-on-close>
+    <el-drawer
+      v-model="drawerVisible"
+      title="消息与通知"
+      size="400px"
+      destroy-on-close
+      class="emp-drawer"
+    >
       <div class="notify-toolbar">
         <el-button size="small" :disabled="notifyLoading" @click="loadNotifyList">刷新</el-button>
         <el-button size="small" type="primary" plain :disabled="unread === 0" @click="markAllRead">
@@ -28,7 +46,7 @@
           <div
             v-for="n in notifyRecords"
             :key="n.id"
-            class="notify-item"
+            class="emp-notify-item"
             :class="{ 'is-unread': !n.read }"
             @click="onNotifyClick(n)"
           >
@@ -39,7 +57,7 @@
         </div>
       </el-scrollbar>
     </el-drawer>
-  </el-container>
+  </div>
 </template>
 
 <script setup>
@@ -57,6 +75,15 @@ import {
 const store = useStore()
 const router = useRouter()
 const userName = computed(() => store.state.auth.user?.name || '')
+const avatarUrl = computed(() => store.state.auth.user?.avatarUrl || '')
+/** 无头像图片时展示姓名首字 */
+const userInitial = computed(() => {
+  const n = userName.value?.trim()
+  if (!n) {
+    return '?'
+  }
+  return n.charAt(0)
+})
 
 const unread = ref(0)
 const drawerVisible = ref(false)
@@ -129,66 +156,48 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.layout {
-  min-height: 100vh;
-}
-.header {
+.emp-header__user-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  background: #1e3a5f;
-  color: #fff;
+  gap: 10px;
 }
-.title {
-  font-weight: 600;
+
+.emp-header__avatar {
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+  font-weight: 700;
+  background: linear-gradient(135deg, #334155, #475569) !important;
+  color: #f8fafc !important;
 }
-.right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.bell-wrap {
-  margin-right: 4px;
-}
-.bell-btn {
-  background: rgba(255, 255, 255, 0.12);
+
+.emp-header__user-row .emp-header__user {
+  padding: 0;
   border: none;
-  color: #fff;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f1f5f9;
 }
-.bell-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-}
+
 .notify-toolbar {
   display: flex;
   gap: 8px;
   margin-bottom: 12px;
 }
-.notify-item {
-  padding: 12px 10px;
-  border-radius: 8px;
-  border: 1px solid #e8ecf1;
-  margin-bottom: 10px;
-  cursor: pointer;
-  background: #fafbfc;
-}
-.notify-item.is-unread {
-  border-color: #c6daf3;
-  background: #f0f7ff;
-}
 .notify-item__title {
   font-weight: 600;
   font-size: 14px;
-  color: #1a202c;
+  color: #0f172a;
 }
 .notify-item__time {
   font-size: 12px;
-  color: #909399;
+  color: #64748b;
   margin: 4px 0 6px;
 }
 .notify-item__body {
   font-size: 13px;
-  color: #606266;
+  color: #475569;
   white-space: pre-wrap;
   line-height: 1.5;
 }

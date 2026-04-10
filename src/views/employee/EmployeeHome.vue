@@ -1,8 +1,12 @@
 <template>
-  <div class="page" :class="{ 'page--wide': tab === 'calendar' }">
-    <el-tabs v-model="tab" class="emp-tabs">
+  <div
+    class="emp-home page"
+    :class="{ 'page--wide': tab === 'calendar' || tab === 'list' }"
+  >
+    <div class="emp-surface">
+    <el-tabs v-model="tab" class="emp-tabs emp-tabs--pills">
       <el-tab-pane label="申请请假" name="apply">
-        <el-card class="panel apply-panel" shadow="never">
+        <el-card class="panel glass-panel apply-panel" shadow="never">
           <template #header>
             <div class="panel-head">
               <h2 class="panel-head__title">新建请假申请</h2>
@@ -94,6 +98,22 @@
                 </el-form-item>
               </section>
 
+              <section class="apply-block">
+                <h3 class="apply-block__title">证明材料（选填）</h3>
+                <p class="field-tip">可在提交申请时一并上传；病假等建议附上诊断证明。单个文件 ≤5MB，最多 5 个。</p>
+                <el-upload
+                  v-model:file-list="applyFileList"
+                  :auto-upload="false"
+                  :limit="5"
+                  multiple
+                  accept="image/*,.pdf,.doc,.docx"
+                  :before-upload="beforeApplyFileAdd"
+                  :on-exceed="onApplyFileExceed"
+                >
+                  <el-button type="primary" plain>选择文件</el-button>
+                </el-upload>
+              </section>
+
               <div class="apply-footer">
                 <el-button type="primary" size="large" class="submit-btn" :loading="submitLoading" @click="submitApply">
                   提交申请
@@ -105,7 +125,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="我的申请" name="list">
-        <el-card class="panel" shadow="never">
+        <el-card class="panel glass-panel" shadow="never">
           <template #header>
             <span class="panel-head-inline">我的申请记录</span>
           </template>
@@ -132,15 +152,23 @@
             <el-button @click="resetListFilters">重置</el-button>
           </el-form-item>
         </el-form>
-        <el-table :data="list.records" border v-loading="listLoading">
-          <el-table-column prop="leaveType" label="类型" width="90" />
-          <el-table-column prop="startDate" label="开始" width="120" />
-          <el-table-column prop="endDate" label="结束" width="120" />
-          <el-table-column prop="days" label="天数" width="70" />
-          <el-table-column prop="status" label="状态" width="90">
+        <el-table
+          :data="list.records"
+          class="list-table"
+          border
+          stripe
+          table-layout="auto"
+          style="width: 100%"
+          v-loading="listLoading"
+        >
+          <el-table-column prop="leaveType" label="类型" min-width="96" />
+          <el-table-column prop="startDate" label="开始" min-width="118" />
+          <el-table-column prop="endDate" label="结束" min-width="118" />
+          <el-table-column prop="days" label="天数" min-width="72" align="center" />
+          <el-table-column prop="status" label="状态" min-width="96" align="center">
             <template #default="{ row }">{{ statusText(row.status) }}</template>
           </el-table-column>
-          <el-table-column label="理由" min-width="140">
+          <el-table-column label="理由" min-width="280">
             <template #default="{ row }">
               <div class="reason-cell">
                 <p class="reason-preview">{{ reasonPreview(row.reason) }}</p>
@@ -148,10 +176,10 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="申请时间" width="168">
+          <el-table-column label="申请时间" min-width="168">
             <template #default="{ row }">{{ formatListDt(row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="140" fixed="right">
+          <el-table-column label="操作" width="120" fixed="right" align="center">
             <template #default="{ row }">
               <el-button
                 v-if="row.status === 0"
@@ -223,7 +251,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="请假日历" name="calendar">
-        <el-card class="panel" shadow="never" v-loading="calLoading">
+        <el-card class="panel glass-panel" shadow="never" v-loading="calLoading">
           <template #header>
             <div class="panel-head">
               <h2 class="panel-head__title">请假日历</h2>
@@ -256,7 +284,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="假期余额" name="bal">
-        <el-card class="panel" shadow="never">
+        <el-card class="panel glass-panel" shadow="never">
           <template #header>
             <span class="panel-head-inline">年假余额</span>
           </template>
@@ -270,7 +298,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="个人信息" name="profile">
-        <el-card class="panel" shadow="never">
+        <el-card class="panel glass-panel" shadow="never">
           <template #header>
             <span class="panel-head-inline">个人资料</span>
           </template>
@@ -299,6 +327,7 @@
         </el-card>
       </el-tab-pane>
     </el-tabs>
+    </div>
   </div>
 </template>
 
@@ -336,6 +365,8 @@ const apply = reactive({
 })
 const aiLoading = ref(false)
 const submitLoading = ref(false)
+/** 申请阶段待随提交一并上传的附件（el-upload 文件列表） */
+const applyFileList = ref([])
 
 const filters = reactive({ status: null, keyword: '' })
 const list = reactive({ records: [], total: 0, page: 1, size: 10 })
@@ -463,6 +494,21 @@ async function genAi() {
   }
 }
 
+const APPLY_MAX_BYTES = 5 * 1024 * 1024
+
+/** el-upload 选择文件时校验大小（阻止加入列表） */
+function beforeApplyFileAdd(rawFile) {
+  if (rawFile.size > APPLY_MAX_BYTES) {
+    ElMessage.error('单个文件不超过 5MB')
+    return false
+  }
+  return true
+}
+
+function onApplyFileExceed() {
+  ElMessage.warning('最多选择 5 个文件')
+}
+
 async function submitApply() {
   if (!apply.leaveType || !apply.startDate || !apply.reason) {
     ElMessage.warning('请填写完整')
@@ -476,12 +522,29 @@ async function submitApply() {
   try {
     const res = await createApplication(apply)
     if (res.code !== 200) return
-    ElMessage.success('已提交')
-    if (apply.leaveType === '病假') {
-      ElMessage.info('病假可在「我的申请」中打开详情上传证明材料')
+    const newId = res.data
+    const files = applyFileList.value.map((item) => item.raw).filter(Boolean)
+    let fail = 0
+    for (const file of files) {
+      const up = await uploadLeaveAttachment(newId, file)
+      if (up.code !== 200) {
+        fail++
+      }
     }
+    applyFileList.value = []
+    keywords.value = ''
     apply.reason = ''
+    dateRange.value = null
+    apply.startDate = ''
+    apply.endDate = ''
+    apply.days = 0
+    apply.leaveType = ''
     await loadOccupiedRanges()
+    if (fail > 0) {
+      ElMessage.warning(`申请已提交，但有 ${fail} 个附件未上传成功，可在「我的申请」详情中补传`)
+    } else {
+      ElMessage.success(files.length ? '已提交申请并上传附件' : '已提交')
+    }
     tab.value = 'list'
     loadList()
   } finally {
@@ -557,8 +620,9 @@ async function doWithdraw(row) {
 function reasonPreview(text) {
   if (!text) return '—'
   const t = String(text).trim()
-  if (t.length <= 40) return t
-  return t.slice(0, 40) + '…'
+  const max = 96
+  if (t.length <= max) return t
+  return t.slice(0, max) + '…'
 }
 
 function formatListDt(v) {
@@ -697,70 +761,139 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  max-width: 720px;
+.emp-home.page {
+  width: 100%;
+  max-width: 800px;
   margin: 0 auto;
-  padding-bottom: 32px;
+  padding: 0 0 36px;
 }
-.page--wide {
-  max-width: 960px;
+.emp-home.page--wide {
+  max-width: 1180px;
 }
 
-.emp-tabs :deep(.el-tabs__header) {
-  margin-bottom: 20px;
+/* 外层：与深色背景融为一体的磨砂壳，避免「白块悬浮」割裂感 */
+.emp-surface {
+  border-radius: 18px;
+  padding: 14px 14px 18px;
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(255, 255, 255, 0.02) 40%,
+    rgba(15, 23, 42, 0.35) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.2) inset,
+    0 24px 48px -16px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
-.emp-tabs :deep(.el-tabs__item) {
-  font-size: 15px;
-  font-weight: 500;
+
+/* 分段导航：药丸式选中，去掉细下划线 */
+.emp-tabs--pills :deep(.el-tabs__header) {
+  margin: 0 0 18px;
+  padding: 5px;
+  background: rgba(2, 6, 23, 0.55);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
-.emp-tabs :deep(.el-tabs__active-bar) {
-  background-color: #1e3a5f;
+
+.emp-tabs--pills :deep(.el-tabs__nav-wrap::after) {
+  display: none;
 }
-.emp-tabs :deep(.el-tabs__item.is-active) {
-  color: #1e3a5f;
+
+.emp-tabs--pills :deep(.el-tabs__nav-scroll) {
+  overflow: visible;
+}
+
+.emp-tabs--pills :deep(.el-tabs__item) {
+  font-size: 14px;
+  font-weight: 600;
+  color: #94a3b8 !important;
+  padding: 10px 16px !important;
+  height: auto !important;
+  line-height: 1.35 !important;
+  border-radius: 10px !important;
+  margin: 0 2px !important;
+  transition:
+    color 0.2s,
+    background 0.2s,
+    box-shadow 0.2s;
+}
+
+.emp-tabs--pills :deep(.el-tabs__item:hover) {
+  color: #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.emp-tabs--pills :deep(.el-tabs__item.is-active) {
+  color: #fff !important;
+  font-weight: 700;
+  background: linear-gradient(135deg, #0e7490 0%, #0891b2 45%, #6366f1 100%);
+  box-shadow: 0 6px 20px rgba(8, 145, 178, 0.35);
+}
+
+.emp-tabs--pills :deep(.el-tabs__active-bar) {
+  display: none !important;
+}
+
+.emp-tabs--pills :deep(.el-tabs__nav-next),
+.emp-tabs--pills :deep(.el-tabs__nav-prev) {
+  color: #cbd5e1;
+}
+
+/* 内层业务卡：浅灰底、小圆角，与外层深色壳形成层次 */
+.emp-surface .panel.glass-panel {
+  background: rgba(248, 250, 252, 0.97) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 30px -12px rgba(15, 23, 42, 0.2) !important;
+}
+
+.emp-surface .panel.glass-panel :deep(.el-card__header) {
+  padding: 14px 18px !important;
+  background: linear-gradient(180deg, #fff 0%, #f8fafc 100%) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2) !important;
+}
+
+.emp-surface .panel.glass-panel :deep(.el-card__body) {
+  padding: 16px 18px 20px !important;
 }
 
 .panel {
-  border-radius: 12px;
-  border: 1px solid #e8ecf1;
   overflow: hidden;
 }
-.panel :deep(.el-card__header) {
-  padding: 16px 20px;
-  background: linear-gradient(180deg, #f8fafc 0%, #fff 100%);
-  border-bottom: 1px solid #eef1f6;
-}
-.panel :deep(.el-card__body) {
-  padding: 20px 22px 24px;
-}
-
 .apply-panel :deep(.el-card__body) {
-  padding-top: 8px;
+  padding-top: 8px !important;
 }
 
 .panel-head__title {
   margin: 0 0 6px;
-  font-size: 18px;
-  font-weight: 600;
-  color: #1a202c;
-  letter-spacing: 0.02em;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .panel-head__desc {
   margin: 0;
   font-size: 13px;
   color: #64748b;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .panel-head-inline {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1a202c;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
 }
 
 .apply-stack {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 18px;
 }
 
 .apply-block {
@@ -774,21 +907,24 @@ onMounted(() => {
 
 .apply-block__title {
   margin: 0 0 14px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #334155;
-  padding-left: 10px;
-  border-left: 3px solid #1e3a5f;
-  line-height: 1.2;
+  font-size: 13px;
+  font-weight: 700;
+  color: #475569;
+  padding-left: 12px;
+  border-left: 4px solid #06b6d4;
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .apply-block--days {
   border-bottom: none;
-  padding: 16px 18px;
-  margin: 0 -6px;
-  background: linear-gradient(135deg, #f0f7ff 0%, #f8fafc 100%);
-  border-radius: 10px;
-  border: 1px solid #e2ebf5;
+  padding: 14px 16px;
+  margin: 0 -2px;
+  background: linear-gradient(145deg, #f0fdfa 0%, #f8fafc 50%, #f5f3ff 100%);
+  border-radius: 12px;
+  border: 1px solid rgba(6, 182, 212, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .apply-form :deep(.el-form-item__label) {
@@ -822,11 +958,14 @@ onMounted(() => {
   gap: 8px;
 }
 .days-stat__num {
-  font-size: 40px;
-  font-weight: 700;
-  color: #1e3a5f;
+  font-size: 44px;
+  font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  background: linear-gradient(135deg, #0891b2 0%, #6366f1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .days-stat__unit {
   font-size: 15px;
@@ -843,11 +982,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 72px;
-  margin-bottom: 12px;
-  border: 1px dashed #cbd5e1;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.6);
+  min-height: 56px;
+  margin-bottom: 10px;
+  border: 1px dashed rgba(100, 116, 139, 0.35);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.65);
 }
 .days-empty__text {
   font-size: 14px;
@@ -887,13 +1026,25 @@ onMounted(() => {
 .apply-footer {
   display: flex;
   justify-content: center;
-  padding-top: 8px;
+  padding-top: 12px;
 }
 .submit-btn {
-  min-width: 200px;
-  border-radius: 8px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  min-width: 240px;
+  height: 48px !important;
+  border-radius: 14px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em;
+  font-size: 15px !important;
+  border: none !important;
+  background: linear-gradient(135deg, #0891b2 0%, #06b6d4 45%, #22d3ee 100%) !important;
+  box-shadow: 0 12px 28px -6px rgba(6, 182, 212, 0.45);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.submit-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 32px -8px rgba(6, 182, 212, 0.55);
 }
 
 .filters {
@@ -911,12 +1062,32 @@ onMounted(() => {
   align-items: flex-start;
   gap: 4px;
 }
+.list-table {
+  --el-table-header-bg-color: #f1f5f9;
+}
+
+.list-table :deep(th.el-table__cell) {
+  font-weight: 600;
+  font-size: 13px;
+  color: #334155;
+}
+
+.list-table :deep(.el-table__cell) {
+  padding: 12px 12px;
+  vertical-align: top;
+}
+
+.list-table :deep(.el-table__row:hover > td) {
+  background-color: rgba(6, 182, 212, 0.06) !important;
+}
+
 .reason-preview {
   margin: 0;
   font-size: 13px;
-  line-height: 1.45;
-  color: #606266;
-  max-width: 280px;
+  line-height: 1.5;
+  color: #475569;
+  max-width: none;
+  word-break: break-word;
 }
 .detail-block {
   margin-top: 12px;
@@ -931,12 +1102,13 @@ onMounted(() => {
   word-break: break-word;
   line-height: 1.65;
   font-size: 14px;
-  color: #606266;
+  color: #475569;
   max-height: 280px;
   overflow-y: auto;
-  padding: 10px 12px;
-  background: #f8fafc;
-  border-radius: 8px;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
 }
 .detail-meta {
   margin: 0 0 8px;
@@ -1004,6 +1176,18 @@ onMounted(() => {
   height: 72px;
   vertical-align: top;
 }
+.panel :deep(.el-calendar) {
+  --el-calendar-border: rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.panel :deep(.el-calendar__header) {
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+.panel :deep(.el-button) {
+  border-radius: 10px;
+}
 
 .bal-desc {
   max-width: 420px;
@@ -1023,9 +1207,17 @@ onMounted(() => {
 }
 
 @media (max-width: 600px) {
-  .page {
-    padding-left: 4px;
-    padding-right: 4px;
+  .emp-home.page {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .emp-surface {
+    padding: 10px 10px 14px;
+    border-radius: 14px;
+  }
+  .emp-tabs--pills :deep(.el-tabs__item) {
+    padding: 8px 10px !important;
+    font-size: 13px;
   }
   .ai-toolbar {
     flex-direction: column;

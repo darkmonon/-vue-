@@ -1,20 +1,49 @@
 <template>
-  <div class="page">
-    <el-card class="box">
-      <h2>登录</h2>
-      <el-form :model="form" @submit.prevent="submit">
-        <el-form-item label="用户名">
-          <el-input v-model="form.username" autocomplete="username" />
-        </el-form-item>
-        <el-form-item label="密码">
-          <el-input v-model="form.password" type="password" autocomplete="current-password" />
-        </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="loading" style="width:100%">登录</el-button>
-        <div class="extra">
-          <router-link to="/register">注册账号</router-link>
+  <div class="auth-page">
+    <div class="auth-page__bg" aria-hidden="true">
+      <div class="auth-orb auth-orb--1" />
+      <div class="auth-orb auth-orb--2" />
+      <div class="auth-grid" />
+    </div>
+    <div class="auth-page__content">
+      <div class="auth-brand">
+        <div class="auth-brand__logo">假</div>
+        <h1 class="auth-brand__title">LeaveFlow</h1>
+        <p class="auth-brand__tagline">智能请假工作台 · 工作日历计天 · 审批一站完成</p>
+      </div>
+      <el-card class="auth-card" shadow="never">
+        <div class="auth-card__head">
+          <h2 class="auth-card__title">欢迎回来</h2>
+          <p class="auth-card__sub">登录以继续管理您的请假与审批</p>
         </div>
-      </el-form>
-    </el-card>
+        <el-form :model="form" label-position="top" @submit.prevent="submit">
+          <el-form-item label="用户名">
+            <el-input
+              v-model="form.username"
+              autocomplete="username"
+              size="large"
+              placeholder="请输入用户名"
+            />
+          </el-form-item>
+          <el-form-item label="密码">
+            <el-input
+              v-model="form.password"
+              type="password"
+              autocomplete="current-password"
+              size="large"
+              placeholder="请输入密码"
+              show-password
+            />
+          </el-form-item>
+          <el-button class="auth-submit" type="primary" native-type="submit" :loading="loading">
+            登录
+          </el-button>
+          <div class="auth-extra">
+            <router-link to="/register">还没有账号？立即注册</router-link>
+          </div>
+        </el-form>
+      </el-card>
+    </div>
   </div>
 </template>
 
@@ -54,20 +83,3 @@ async function submit() {
   }
 }
 </script>
-
-<style scoped>
-.page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #1e3a5f 0%, #2c5282 100%);
-}
-.box {
-  width: 400px;
-}
-.extra {
-  margin-top: 12px;
-  text-align: center;
-}
-</style>
